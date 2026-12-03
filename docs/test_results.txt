@@ -1,0 +1,12 @@
+test_demo (test_pipeline.Tests.test_demo) ... ok
+test_duplicate_and_expired (test_pipeline.Tests.test_duplicate_and_expired) ... ok
+test_empty (test_pipeline.Tests.test_empty) ... ok
+test_end_boundary_and_missing_start (test_pipeline.Tests.test_end_boundary_and_missing_start) ... ok
+test_missing_history (test_pipeline.Tests.test_missing_history) ... ok
+test_stress (test_pipeline.Tests.test_stress) ... ok
+test_tolerance_boundary (test_pipeline.Tests.test_tolerance_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.255s
+
+OK
