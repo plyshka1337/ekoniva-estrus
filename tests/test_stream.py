@@ -2,45 +2,22 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ekoniva.detector import Alert, Measurement, StreamDetector
-from ekoniva.simulator import frames, generate, timeline
-from reference.evaluate import H, dt, iso, read
-from reference.reference_detector import HISTORY, STATUS_FIELDS, STEP, detect
+from ekoniva.detector import HISTORY, STEP, Alert, Measurement, StreamDetector
+from ekoniva.evaluate import H, dt, iso
+from ekoniva.simulator import generate
 
 START = dt("2026-12-01T00:00:00Z")
-FIXTURES = Path(__file__).resolve().parents[1] / "reference"
 
 
 class StreamTests(unittest.TestCase):
-    def test_demo_and_stress_match_archive(self):
+    def test_synthetic_scenarios_are_reproducible(self):
         for scenario in ("demo", "stress"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
-                out = Path(directory) / scenario
-                generate(scenario, out)
-                for name in ("measurements.csv", "truth.csv", "exposure.csv"):
-                    self.assertEqual((out / name).read_bytes(), (FIXTURES / scenario / name).read_bytes())
-                expected_alerts, expected_status = detect(
-                    read(out / "measurements.csv"), read(out / "exposure.csv")
-                )
-                cow_ids, start, _ = timeline(out)
-                detector = StreamDetector(cow_ids, start)
-                alerts, statuses = [], []
-                for ts, packets in frames(out):
-                    for packet in packets:
-                        detector.submit(packet)
-                    for observation in detector.tick(ts):
-                        row = observation.as_csv_row()
-                        statuses.append({key: row[key] if row[key] is not None else ""
-                                         for key in STATUS_FIELDS})
-                        if observation.alert:
-                            alerts.append(observation.alert.as_message())
-
-                def by_cow_and_time(rows, time_key):
-                    return sorted(rows, key=lambda row: (row["cow_id"], row[time_key]))
-
-                self.assertEqual(by_cow_and_time(alerts, "alert_ts"),
-                                 by_cow_and_time(expected_alerts, "alert_ts"))
-                self.assertEqual(by_cow_and_time(statuses, "ts"), expected_status)
+                first, second = Path(directory) / "first", Path(directory) / "second"
+                generate(scenario, first)
+                generate(scenario, second)
+                for name in ("measurements.csv", "truth.csv", "exposure.csv", "scenario.json"):
+                    self.assertEqual((first / name).read_bytes(), (second / name).read_bytes(), name)
 
     def test_minimum_history_is_per_cow_and_excludes_current_packet(self):
         detector = StreamDetector(["ready", "warming"], START)

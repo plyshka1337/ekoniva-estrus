@@ -1,0 +1,79 @@
+{
+  "scenario": "demo",
+  "seed": 20261201,
+  "step_hours": 2,
+  "history_days": 7,
+  "cows": [
+    {
+      "cow_id": "C-001",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [
+        [
+          8,
+          10,
+          0.6,
+          -0.25
+        ]
+      ],
+      "outages": [],
+      "spikes": [],
+      "noise": false
+    },
+    {
+      "cow_id": "C-002",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [
+        [
+          8,
+          10,
+          0.08,
+          -0.05
+        ]
+      ],
+      "outages": [],
+      "spikes": [],
+      "noise": false
+    },
+    {
+      "cow_id": "C-003",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [],
+      "outages": [
+        [
+          2,
+          14
+        ]
+      ],
+      "spikes": [],
+      "noise": false
+    },
+    {
+      "cow_id": "C-004",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [],
+      "outages": [],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "C-005",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [],
+      "outages": [],
+      "spikes": [
+        [
+          8,
+          4,
+          0.6,
+          0
+        ]
+      ],
+      "noise": false
+    }
+  ]
+}

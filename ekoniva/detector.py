@@ -3,16 +3,18 @@
 import math
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import mean
 from typing import Optional
 
-from reference.evaluate import H, dt, iso
-from reference.reference_detector import HISTORY, MIN_VALID, STEP, recommendation
-
-from .windows import rank_windows
+from .evaluate import H, dt, iso
+from .windows import rank_windows, recommendation
 
 MEASUREMENT_FIELDS = ("cow_id", "ts", "activity", "rumination", "quality_flag")
+STATUS_FIELDS = ["cow_id", "ts", "status", "baseline_activity", "baseline_rumination", "alert"]
+STEP = 2 * H
+HISTORY = timedelta(days=7)
+MIN_VALID = 60
 NO_DATA_AFTER = 12 * H
 
 

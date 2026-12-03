@@ -3,11 +3,30 @@
 import argparse
 from pathlib import Path
 
-from reference.evaluate import dt, read, write
-from reference.reference_detector import ALERT_FIELDS, priority_key
+from .evaluate import H, dt, read, write
 
+ALERT_FIELDS = ["cow_id", "alert_ts", "estrus_start_est", "window_start", "window_end"]
 QUEUE_FIELDS = ["rank", *ALERT_FIELDS, "window_status"]
 WINDOW_STATUSES = ("open", "upcoming", "expired", "no_window")
+WINDOW_MIN_H = 4
+WINDOW_MAX_H = 12
+FALLBACK_MAX_H = 16
+
+
+def recommendation(alert_time, estimated_start=None):
+    if estimated_start is None:
+        return alert_time + WINDOW_MIN_H * H, alert_time + FALLBACK_MAX_H * H
+    return estimated_start + WINDOW_MIN_H * H, estimated_start + WINDOW_MAX_H * H
+
+
+def priority_key(alert, now):
+    if not alert.get("window_start") or not alert.get("window_end"):
+        return 3, now, alert["cow_id"]
+    start, end = dt(alert["window_start"]), dt(alert["window_end"])
+    if now > end:
+        return 2, end, alert["cow_id"]
+    status = 0 if start <= now else 1
+    return status, end, alert["cow_id"]
 
 
 def rank_windows(cow_ids, alerts, now):

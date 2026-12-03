@@ -11,10 +11,8 @@ from time import monotonic
 
 import paho.mqtt.client as mqtt
 
-from reference.evaluate import dt, iso
-from reference.reference_detector import STEP
-
-from .detector import Measurement
+from .detector import STEP, Measurement
+from .evaluate import dt, iso
 
 TIMEOUT = 10
 

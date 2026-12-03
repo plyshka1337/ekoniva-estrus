@@ -1,8 +1,8 @@
 import unittest
 
 from ekoniva.detector import Alert
+from ekoniva.evaluate import H, dt
 from ekoniva.windows import rank_windows
-from reference.evaluate import H, dt
 
 
 class WindowPriorityTests(unittest.TestCase):

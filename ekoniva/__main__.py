@@ -5,17 +5,16 @@ import json
 import math
 from pathlib import Path
 
-from reference.evaluate import write
-from reference.generate_examples import SCENARIOS
-from reference.reference_detector import ALERT_FIELDS, STATUS_FIELDS
+from .detector import STATUS_FIELDS, StreamDetector
+from .evaluate import write
+from .output import regenerate
+from .simulator import SCENARIOS, frames, generate, timeline
+from .windows import ALERT_FIELDS
 
-from .detector import StreamDetector
-from .simulator import frames, generate, timeline
 
-
-def run(args):
-    generate(args.scenario, args.out)
-    cow_ids, start, end = timeline(args.out)
+def run(scenario, mode, speed, out):
+    generate(scenario, out)
+    cow_ids, start, end = timeline(out)
     detector = StreamDetector(cow_ids, start)
     alerts = []
     statuses = []
@@ -27,20 +26,20 @@ def run(args):
             alerts.append(alert)
             print(json.dumps(alert, ensure_ascii=False), flush=True)
 
-    if args.mode == "mqtt-demo":
+    if mode == "mqtt-demo":
         from .mqtt import Settings, run_demo
 
-        run_demo(Settings.from_env(), frames(args.out), args.speed, detector, end, record)
+        run_demo(Settings.from_env(), frames(out), speed, detector, end, record)
     else:
-        for ts, packets in frames(args.out):
+        for ts, packets in frames(out):
             for packet in packets:
                 detector.submit(packet)
             for observation in detector.tick(ts):
                 record(observation)
 
-    write(args.out / "alerts.csv", ALERT_FIELDS, alerts)
-    write(args.out / "statuses.csv", STATUS_FIELDS + ["window_status", "window_source"], statuses)
-    print(f"Алертов {len(alerts)}. Результаты в {args.out}")
+    write(out / "alerts.csv", ALERT_FIELDS, alerts)
+    write(out / "statuses.csv", STATUS_FIELDS + ["window_status", "window_source"], statuses)
+    return len(alerts)
 
 
 def main():
@@ -49,21 +48,22 @@ def main():
     for mode in ("local", "mqtt-demo"):
         command = modes.add_parser(mode)
         command.add_argument("--scenario", choices=SCENARIOS, default="demo")
-        command.add_argument("--out", type=Path, required=True)
+        command.add_argument("--out", type=Path, default=Path("runs"), help="Папка выгрузки (по умолчанию runs)")
         if mode == "mqtt-demo":
             command.add_argument(
                 "--speed", type=float, default=0,
                 help="Множитель модельного времени. 0 — без искусственной задержки",
             )
     args = parser.parse_args()
-    if args.mode == "mqtt-demo" and (not math.isfinite(args.speed) or args.speed < 0):
+    speed = getattr(args, "speed", 0)
+    if not math.isfinite(speed) or speed < 0:
         parser.error("--speed должен быть конечным неотрицательным числом")
-    if args.out.exists() and (not args.out.is_dir() or any(args.out.iterdir())):
-        parser.error("--out должен указывать на новую или пустую папку прогона")
     try:
-        run(args)
+        with regenerate(args.out) as pending:
+            alert_count = run(args.scenario, args.mode, speed, pending)
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"Прогон остановлен. {error}\n")
+    print(f"Алертов {alert_count}. Результаты в {args.out}")
 
 
 if __name__ == "__main__":

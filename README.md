@@ -17,19 +17,18 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 docker compose up -d --wait mosquitto
-python -m ekoniva mqtt-demo --out runs/mqtt
+python -m ekoniva mqtt-demo
 ```
 
 Детектор подписывается на брокер перед началом публикации. Полученный алерт выводится в терминал и публикуется в `ekoniva/demo/alerts`. Брокер демо доступен с хоста по loopback. Порт и топики можно задать через переменные из `.env.example`. Скопируйте пример в `.env` и загрузите настройки командой `set -a; . ./.env; set +a`.
 
-`--speed 720000` задаёт один двухчасовой модельный шаг примерно каждые 0,01 секунды реального времени. Значение по умолчанию `--speed 0` убирает искусственные паузы. Метки входа, алерта и окна сохраняются. Для каждого прогона укажите новую или пустую папку `--out`. Брокер можно остановить командой `docker compose down`.
+`--speed 720000` задаёт один двухчасовой модельный шаг примерно каждые 0,01 секунды реального времени. Значение по умолчанию `--speed 0` убирает искусственные паузы. Метки входа, алерта и окна сохраняются. Брокер можно остановить командой `docker compose down`.
 
 Локальный режим использует тот же потоковый детектор и запускается на стандартной библиотеке Python.
 
 ```bash
-python3 -m ekoniva local --out runs/demo
-python3 -m ekoniva local --scenario stress --out runs/stress
-python3 -m unittest discover -s reference -v
+python3 -m ekoniva local
+python3 -m ekoniva local --scenario stress
 python3 -m unittest discover -s tests -v
 ```
 
@@ -47,6 +46,8 @@ python3 -m unittest discover -s tests -v
 
 ## Выгрузки и оценка
 
+В `runs/` лежат выгрузки последнего успешного прогона. Повторный запуск заменяет весь набор после завершения. При сбое предыдущие выгрузки сохраняются. Если в папке есть посторонние файлы, приложение остановится до записи.
+
 | Файл | Содержимое |
 | --- | --- |
 | `measurements.csv` | `cow_id,ts,activity,rumination,quality_flag`, включая семь суток прогрева |
@@ -57,23 +58,23 @@ python3 -m unittest discover -s tests -v
 | `scenario.json` | Seed и параметры фона, шума, событий, сбоев и всплесков. Времена заданы в часах от `exposure.start` |
 
 ```bash
-python3 reference/evaluate.py \
-  --truth runs/demo/truth.csv \
-  --alerts runs/demo/alerts.csv \
-  --exposure runs/demo/exposure.csv \
-  --out runs/demo/evaluation
+python3 -m ekoniva.evaluate \
+  --truth runs/truth.csv \
+  --alerts runs/alerts.csv \
+  --exposure runs/exposure.csv \
+  --out runs/evaluation
 ```
 
-Для оценки MQTT-прогона замените `runs/demo` на `runs/mqtt` во всех аргументах. Скрипт создаёт `metrics.json`, `matches.csv` и `matches_within_event.csv`. На синтетическом демо строгий подсчёт даёт TP=1, FP=0, FN=1. Задержка C-001 составляет 2 часа. На отдельном синтетическом наборе `stress` строгий результат составляет TP=2, FP=2, FN=3.
+Скрипт создаёт `metrics.json`, `matches.csv` и `matches_within_event.csv` для текущих выгрузок. После следующего прогона оценку и очередь можно пересчитать. На синтетическом демо строгий подсчёт даёт TP=1, FP=0, FN=1. Задержка C-001 составляет 2 часа. Для сценария `stress` строгий результат составляет TP=2, FP=2, FN=3.
 
 ## Очередь осеменения
 
 На заданный модельный момент сначала идут открытые окна, затем будущие и истёкшие, затем коровы без окна. Внутри группы порядок определяется временем окончания окна и `cow_id`.
 
 ```bash
-python3 -m ekoniva.windows --alerts runs/demo/alerts.csv \
-  --exposure runs/demo/exposure.csv --at 2026-12-01T14:00:00Z \
-  --out runs/demo/windows.csv
+python3 -m ekoniva.windows --alerts runs/alerts.csv \
+  --exposure runs/exposure.csv --at 2026-12-01T14:00:00Z \
+  --out runs/windows.csv
 ```
 
 ## Документация

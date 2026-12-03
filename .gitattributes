@@ -1,1 +1,1 @@
-reference/**/*.csv text eol=crlf
+runs/**/*.csv text eol=crlf

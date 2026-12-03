@@ -1,0 +1,6 @@
+rank,cow_id,alert_ts,estrus_start_est,window_start,window_end,window_status
+1,C-001,2026-12-01T10:00:00Z,2026-12-01T08:00:00Z,2026-12-01T12:00:00Z,2026-12-01T20:00:00Z,open
+2,C-002,,,,,no_window
+3,C-003,,,,,no_window
+4,C-004,,,,,no_window
+5,C-005,,,,,no_window
