@@ -1,12 +1,20 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.22
+    entrypoint: ["/bin/sh", "/mqtt-init.sh"]
+    environment:
+      MQTT_SENSOR_PASSWORD: ${MQTT_SENSOR_PASSWORD:?Required}
+      MQTT_DETECTOR_PASSWORD: ${MQTT_DETECTOR_PASSWORD:?Required}
+      MQTT_MEASUREMENTS_TOPIC: ${MQTT_MEASUREMENTS_TOPIC:-ekoniva/demo/measurements}
+      MQTT_CLOCK_TOPIC: ${MQTT_CLOCK_TOPIC:-ekoniva/demo/clock}
+      MQTT_ALERTS_TOPIC: ${MQTT_ALERTS_TOPIC:-ekoniva/demo/alerts}
     ports:
       - "127.0.0.1:${MQTT_PORT:-1883}:1883"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt-init.sh:/mqtt-init.sh:ro
     healthcheck:
-      test: ["CMD", "mosquitto_pub", "-h", "127.0.0.1", "-t", "ekoniva/health", "-m", "ok"]
+      test: ["CMD-SHELL", "mosquitto_pub -h 127.0.0.1 -u detector -P \"$$MQTT_DETECTOR_PASSWORD\" -t ekoniva/health -m ok"]
       interval: 2s
       timeout: 2s
       retries: 10

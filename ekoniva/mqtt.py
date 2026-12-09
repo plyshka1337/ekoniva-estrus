@@ -14,6 +14,7 @@ import paho.mqtt.client as mqtt
 from .detector import STEP, Measurement
 from .evaluate import dt, iso
 
+from dotenv import load_dotenv
 TIMEOUT = 10
 
 
@@ -27,6 +28,7 @@ class Settings:
 
     @classmethod
     def from_env(cls):
+        load_dotenv()
         topics = (
             os.getenv("MQTT_MEASUREMENTS_TOPIC", "ekoniva/demo/measurements"),
             os.getenv("MQTT_CLOCK_TOPIC", "ekoniva/demo/clock"),
@@ -87,12 +89,27 @@ class Connection:
 
 
 @contextmanager
-def connect(settings, subscriptions=()):
+def connect(settings, subscriptions=(), *, role):
+    credentials = {
+        "sensor": "MQTT_SENSOR_PASSWORD",
+        "detector": "MQTT_DETECTOR_PASSWORD",
+    }
+
+    if role not in credentials:
+        raise ValueError("Unknown MQTT role")
+
+    password = os.getenv(credentials[role])
+
+    if not password:
+        raise ValueError(f"Missing MQTT password for {role}")
+
     connection = Connection(subscriptions)
+    connection.client.username_pw_set(role, password)
     connection.client.connect(settings.host, settings.port)
     connection.client.loop_start()
+
     try:
-        wait_for(connection.ready, TIMEOUT, "Брокер не подтвердил подключение или подписку")
+        wait_for(connection.ready, TIMEOUT, "MQTT connection timeout")
         yield connection
     finally:
         connection.client.disconnect()
@@ -101,7 +118,7 @@ def connect(settings, subscriptions=()):
 
 def publish_frames(settings, frames, speed, stop):
     delay = STEP.total_seconds() / speed if speed else 0
-    with connect(settings) as publisher:
+    with connect(settings, role="sensor") as publisher:
         started = monotonic()
         for index, (ts, packets) in enumerate(frames):
             if stop.wait(max(0, started + delay * index - monotonic())):
@@ -132,7 +149,7 @@ def consume(connection, settings, detector, end, record, timeout):
 def run_demo(settings, frames, speed, detector, end, record):
     stop = Event()
     topics = (settings.measurements, settings.clock)
-    with connect(settings, topics) as connection, ThreadPoolExecutor(max_workers=1) as pool:
+    with connect(settings, topics, role="detector") as connection, ThreadPoolExecutor(max_workers=1) as pool:
         publisher = pool.submit(publish_frames, settings, frames, speed, stop)
 
         def report_failure(future):
