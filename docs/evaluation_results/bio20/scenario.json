@@ -1,0 +1,307 @@
+{
+  "archive_commit": "525c060748c96117b3b647a568f6a9416bf5862a",
+  "seed": 20261208,
+  "exposure_days": 21,
+  "history_days": 7,
+  "step_hours": 2,
+  "files_sha256": {
+    "ekoniva/detector.py": "912529b2f3a36c3b7ce4cbf5a97691a1b1d5aef1bbb9e07344332bedc4c1f4e1",
+    "ekoniva/evaluate.py": "a38ea98473a68b21370ee2cb35d0cb11fd564268b5315e43687a5e6a69c5eadd",
+    "ekoniva/windows.py": "41c38dce4e45e929e236de4138cf60b1b93cd158edc3ba9af707d8a508d12cfb",
+    "ekoniva/simulator.py": "703f406eca09f9afeeaa47168dda29bf81e043a5229956bf9cae72ec2aa4d07d"
+  },
+  "cows": [
+    {
+      "cow_id": "B-001",
+      "group": "strong",
+      "baseline_activity": 98,
+      "baseline_rumination": 39,
+      "signal": [
+        57.5,
+        8,
+        0.57,
+        -0.23
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-002",
+      "group": "strong",
+      "baseline_activity": 115,
+      "baseline_rumination": 47,
+      "signal": [
+        83,
+        10,
+        0.5,
+        -0.22
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-003",
+      "group": "strong",
+      "baseline_activity": 84,
+      "baseline_rumination": 36,
+      "signal": [
+        105.5,
+        12,
+        0.62,
+        -0.28
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-004",
+      "group": "strong",
+      "baseline_activity": 128,
+      "baseline_rumination": 52,
+      "signal": [
+        131,
+        9,
+        0.48,
+        -0.2
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-005",
+      "group": "weak",
+      "baseline_activity": 102,
+      "baseline_rumination": 44,
+      "signal": [
+        59,
+        10,
+        0.08,
+        -0.05
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-006",
+      "group": "weak",
+      "baseline_activity": 95,
+      "baseline_rumination": 41,
+      "signal": [
+        86.5,
+        9,
+        0.16,
+        -0.07
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-007",
+      "group": "weak",
+      "baseline_activity": 121,
+      "baseline_rumination": 54,
+      "signal": [
+        107,
+        11,
+        0.23,
+        -0.09
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-008",
+      "group": "weak",
+      "baseline_activity": 88,
+      "baseline_rumination": 37,
+      "signal": [
+        133.5,
+        8,
+        0.28,
+        -0.1
+      ],
+      "true_event": true,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-009",
+      "group": "outage",
+      "baseline_activity": 101,
+      "baseline_rumination": 42,
+      "signal": [
+        82.5,
+        10,
+        0.6,
+        -0.25
+      ],
+      "true_event": true,
+      "outage": [
+        80,
+        98
+      ],
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-010",
+      "group": "outage",
+      "baseline_activity": 117,
+      "baseline_rumination": 48,
+      "signal": [
+        105.5,
+        10,
+        0.53,
+        -0.22
+      ],
+      "true_event": true,
+      "outage": [
+        102,
+        120
+      ],
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-011",
+      "group": "outage",
+      "baseline_activity": 94,
+      "baseline_rumination": 39,
+      "signal": [
+        129.5,
+        12,
+        0.62,
+        -0.27
+      ],
+      "true_event": true,
+      "outage": [
+        126,
+        136
+      ],
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-012",
+      "group": "outage",
+      "baseline_activity": 110,
+      "baseline_rumination": 46,
+      "signal": [
+        153.5,
+        12,
+        0.55,
+        -0.22
+      ],
+      "true_event": true,
+      "outage": [
+        150,
+        156
+      ],
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-013",
+      "group": "false_spike",
+      "baseline_activity": 95,
+      "baseline_rumination": 42,
+      "signal": [
+        88,
+        6,
+        0.57,
+        0
+      ],
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-014",
+      "group": "false_spike",
+      "baseline_activity": 125,
+      "baseline_rumination": 54,
+      "signal": [
+        112.5,
+        8,
+        0.63,
+        0
+      ],
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-015",
+      "group": "false_spike",
+      "baseline_activity": 104,
+      "baseline_rumination": 43,
+      "signal": [
+        140.5,
+        6,
+        0.56,
+        -0.24
+      ],
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-016",
+      "group": "false_spike",
+      "baseline_activity": 87,
+      "baseline_rumination": 36,
+      "signal": [
+        170,
+        8,
+        0.6,
+        -0.26
+      ],
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-017",
+      "group": "background",
+      "baseline_activity": 107,
+      "baseline_rumination": 45,
+      "signal": null,
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-018",
+      "group": "background",
+      "baseline_activity": 123,
+      "baseline_rumination": 51,
+      "signal": null,
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0
+    },
+    {
+      "cow_id": "B-019",
+      "group": "background",
+      "baseline_activity": 89,
+      "baseline_rumination": 37,
+      "signal": null,
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0.18
+    },
+    {
+      "cow_id": "B-020",
+      "group": "background",
+      "baseline_activity": 112,
+      "baseline_rumination": 49,
+      "signal": null,
+      "true_event": false,
+      "outage": null,
+      "activity_drift": 0.26
+    }
+  ]
+}

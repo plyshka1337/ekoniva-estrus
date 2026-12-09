@@ -1,0 +1,139 @@
+{
+  "scenario": "stress",
+  "seed": 20261202,
+  "step_hours": 2,
+  "history_days": 7,
+  "cows": [
+    {
+      "cow_id": "S-001",
+      "baseline_activity": 110,
+      "baseline_rumination": 45,
+      "events": [
+        [
+          9,
+          9,
+          0.55,
+          -0.22
+        ]
+      ],
+      "outages": [],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "S-002",
+      "baseline_activity": 85,
+      "baseline_rumination": 36,
+      "events": [
+        [
+          31,
+          11,
+          0.35,
+          -0.12
+        ]
+      ],
+      "outages": [],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "S-003",
+      "baseline_activity": 120,
+      "baseline_rumination": 50,
+      "events": [
+        [
+          65,
+          10,
+          0.08,
+          -0.05
+        ]
+      ],
+      "outages": [],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "S-004",
+      "baseline_activity": 100,
+      "baseline_rumination": 40,
+      "events": [
+        [
+          81,
+          10,
+          0.6,
+          -0.25
+        ]
+      ],
+      "outages": [
+        [
+          78,
+          96
+        ]
+      ],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "S-005",
+      "baseline_activity": 95,
+      "baseline_rumination": 42,
+      "events": [],
+      "outages": [],
+      "spikes": [
+        [
+          109,
+          6,
+          0.6,
+          -0.25
+        ]
+      ],
+      "noise": true
+    },
+    {
+      "cow_id": "S-006",
+      "baseline_activity": 105,
+      "baseline_rumination": 38,
+      "events": [],
+      "outages": [],
+      "spikes": [
+        [
+          121,
+          6,
+          0.6,
+          0
+        ]
+      ],
+      "noise": true
+    },
+    {
+      "cow_id": "S-007",
+      "baseline_activity": 130,
+      "baseline_rumination": 55,
+      "events": [
+        [
+          139,
+          12,
+          0.65,
+          -0.3
+        ]
+      ],
+      "outages": [
+        [
+          142,
+          144
+        ]
+      ],
+      "spikes": [],
+      "noise": true
+    },
+    {
+      "cow_id": "S-008",
+      "baseline_activity": 75,
+      "baseline_rumination": 30,
+      "events": [],
+      "outages": [],
+      "spikes": [],
+      "noise": true
+    }
+  ]
+}
