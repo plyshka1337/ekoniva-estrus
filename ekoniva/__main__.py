@@ -28,8 +28,18 @@ def run(scenario, mode, speed, out):
 
     if mode == "mqtt-demo":
         from .mqtt import Settings, run_demo
+        from . import database
 
-        run_demo(Settings.from_env(), frames(out), speed, detector, end, record)
+        with database.connect() as conn:
+            run_demo(
+                Settings.from_env(),
+                frames(out),
+                speed,
+                detector,
+                end,
+                record,
+                db_conn=conn,
+            )
     else:
         for ts, packets in frames(out):
             for packet in packets:

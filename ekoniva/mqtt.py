@@ -19,6 +19,8 @@ from dotenv import load_dotenv
 import logging
 from .validation import validate_measurement
 
+from . import database
+
 TIMEOUT = 10
 
 logger = logging.getLogger(__name__)
@@ -133,30 +135,67 @@ def publish_frames(settings, frames, speed, stop):
             publisher.publish(settings.clock, {"ts": iso(ts)})
 
 
-def consume(connection, settings, detector, end, record, timeout):
+def consume(connection, settings, detector, end, record, timeout, db_conn=None):
     while detector.now < end:
-        message = wait_for(connection.messages, timeout, "Не поступают измерения или модельные часы")
+        message = wait_for(
+            connection.messages,
+            timeout,
+            "Не поступают измерения или модельные часы",
+        )
+
         if message.topic == settings.measurements:
             try:
                 measurement = validate_measurement(message.payload)
-                detector.submit(measurement)
+
+                if db_conn is not None:
+                    with db_conn.transaction():
+                        database.save_reading(db_conn, measurement)
+                        detector.submit(measurement)
+                else:
+                    detector.submit(measurement)
+
             except ValueError as error:
-                logger.warning("MQTT measurement rejected: %s", error)
+                logger.warning(
+                    "MQTT measurement rejected: %s", error
+                )
+
             continue
 
         payload = json.loads(message.payload)
-        if not isinstance(payload, dict) or set(payload) != {"ts"} or not isinstance(payload["ts"], str):
-            raise ValueError("Модельные часы должны содержать строковое поле ts")
+
+        if (
+            not isinstance(payload, dict)
+            or set(payload) != {"ts"}
+            or not isinstance(payload["ts"], str)
+        ):
+            raise ValueError(
+                "Модельные часы должны содержать строковое поле ts"
+            )
+
         ts = dt(payload["ts"])
+
         if ts > end:
-            raise ValueError("Модельные часы вышли за пределы ожидаемой экспозиции")
+            raise ValueError(
+                "Модельные часы вышли за пределы ожидаемой экспозиции"
+            )
+
         for observation in detector.tick(ts):
             if observation.alert is not None:
-                connection.publish(settings.alerts, observation.alert.as_message())
+
+                if db_conn is not None:
+                    with db_conn.transaction():
+                        database.save_alert(
+                            db_conn, observation.alert
+                        )
+
+                connection.publish(
+                    settings.alerts,
+                    observation.alert.as_message(),
+                )
+
             record(observation)
 
-
-def run_demo(settings, frames, speed, detector, end, record):
+def run_demo(settings, frames, speed, detector, end, record, db_conn=None):
     stop = Event()
     topics = (settings.measurements, settings.clock)
     with connect(settings, topics, role="detector") as connection, ThreadPoolExecutor(max_workers=1) as pool:
@@ -170,7 +209,15 @@ def run_demo(settings, frames, speed, detector, end, record):
         publisher.add_done_callback(report_failure)
         try:
             timeout = TIMEOUT + (STEP.total_seconds() / speed if speed else 0)
-            consume(connection, settings, detector, end, record, timeout)
+            consume(
+                connection,
+                settings,
+                detector,
+                end,
+                record,
+                timeout,
+                db_conn=db_conn,
+)
             publisher.result()
         finally:
             stop.set()
