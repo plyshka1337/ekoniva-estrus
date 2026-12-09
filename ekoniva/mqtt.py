@@ -15,8 +15,13 @@ from .detector import STEP, Measurement
 from .evaluate import dt, iso
 
 from dotenv import load_dotenv
+
+import logging
+from .validation import validate_measurement
+
 TIMEOUT = 10
 
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Settings:
@@ -131,10 +136,15 @@ def publish_frames(settings, frames, speed, stop):
 def consume(connection, settings, detector, end, record, timeout):
     while detector.now < end:
         message = wait_for(connection.messages, timeout, "Не поступают измерения или модельные часы")
-        payload = json.loads(message.payload)
         if message.topic == settings.measurements:
-            detector.submit(Measurement.from_message(payload))
+            try:
+                measurement = validate_measurement(message.payload)
+                detector.submit(measurement)
+            except ValueError as error:
+                logger.warning("MQTT measurement rejected: %s", error)
             continue
+
+        payload = json.loads(message.payload)
         if not isinstance(payload, dict) or set(payload) != {"ts"} or not isinstance(payload["ts"], str):
             raise ValueError("Модельные часы должны содержать строковое поле ts")
         ts = dt(payload["ts"])
