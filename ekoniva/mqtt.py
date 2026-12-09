@@ -14,8 +14,16 @@ import paho.mqtt.client as mqtt
 from .detector import STEP, Measurement
 from .evaluate import dt, iso
 
+from dotenv import load_dotenv
+
+import logging
+from .validation import validate_measurement
+
+from . import database
+
 TIMEOUT = 10
 
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Settings:
@@ -27,6 +35,7 @@ class Settings:
 
     @classmethod
     def from_env(cls):
+        load_dotenv()
         topics = (
             os.getenv("MQTT_MEASUREMENTS_TOPIC", "ekoniva/demo/measurements"),
             os.getenv("MQTT_CLOCK_TOPIC", "ekoniva/demo/clock"),
@@ -87,12 +96,27 @@ class Connection:
 
 
 @contextmanager
-def connect(settings, subscriptions=()):
+def connect(settings, subscriptions=(), *, role):
+    credentials = {
+        "sensor": "MQTT_SENSOR_PASSWORD",
+        "detector": "MQTT_DETECTOR_PASSWORD",
+    }
+
+    if role not in credentials:
+        raise ValueError("Unknown MQTT role")
+
+    password = os.getenv(credentials[role])
+
+    if not password:
+        raise ValueError(f"Missing MQTT password for {role}")
+
     connection = Connection(subscriptions)
+    connection.client.username_pw_set(role, password)
     connection.client.connect(settings.host, settings.port)
     connection.client.loop_start()
+
     try:
-        wait_for(connection.ready, TIMEOUT, "Брокер не подтвердил подключение или подписку")
+        wait_for(connection.ready, TIMEOUT, "MQTT connection timeout")
         yield connection
     finally:
         connection.client.disconnect()
@@ -101,7 +125,7 @@ def connect(settings, subscriptions=()):
 
 def publish_frames(settings, frames, speed, stop):
     delay = STEP.total_seconds() / speed if speed else 0
-    with connect(settings) as publisher:
+    with connect(settings, role="sensor") as publisher:
         started = monotonic()
         for index, (ts, packets) in enumerate(frames):
             if stop.wait(max(0, started + delay * index - monotonic())):
@@ -111,28 +135,70 @@ def publish_frames(settings, frames, speed, stop):
             publisher.publish(settings.clock, {"ts": iso(ts)})
 
 
-def consume(connection, settings, detector, end, record, timeout):
+def consume(connection, settings, detector, end, record, timeout, db_conn=None):
     while detector.now < end:
-        message = wait_for(connection.messages, timeout, "Не поступают измерения или модельные часы")
-        payload = json.loads(message.payload)
+        message = wait_for(
+            connection.messages,
+            timeout,
+            "Не поступают измерения или модельные часы",
+        )
+
         if message.topic == settings.measurements:
-            detector.submit(Measurement.from_message(payload))
+            try:
+                measurement = validate_measurement(message.payload)
+
+                if db_conn is not None:
+                    with db_conn.transaction():
+                        database.save_reading(db_conn, measurement)
+                        detector.submit(measurement)
+                else:
+                    detector.submit(measurement)
+
+            except ValueError as error:
+                logger.warning(
+                    "MQTT measurement rejected: %s", error
+                )
+
             continue
-        if not isinstance(payload, dict) or set(payload) != {"ts"} or not isinstance(payload["ts"], str):
-            raise ValueError("Модельные часы должны содержать строковое поле ts")
+
+        payload = json.loads(message.payload)
+
+        if (
+            not isinstance(payload, dict)
+            or set(payload) != {"ts"}
+            or not isinstance(payload["ts"], str)
+        ):
+            raise ValueError(
+                "Модельные часы должны содержать строковое поле ts"
+            )
+
         ts = dt(payload["ts"])
+
         if ts > end:
-            raise ValueError("Модельные часы вышли за пределы ожидаемой экспозиции")
+            raise ValueError(
+                "Модельные часы вышли за пределы ожидаемой экспозиции"
+            )
+
         for observation in detector.tick(ts):
             if observation.alert is not None:
-                connection.publish(settings.alerts, observation.alert.as_message())
+
+                if db_conn is not None:
+                    with db_conn.transaction():
+                        database.save_alert(
+                            db_conn, observation.alert
+                        )
+
+                connection.publish(
+                    settings.alerts,
+                    observation.alert.as_message(),
+                )
+
             record(observation)
 
-
-def run_demo(settings, frames, speed, detector, end, record):
+def run_demo(settings, frames, speed, detector, end, record, db_conn=None):
     stop = Event()
     topics = (settings.measurements, settings.clock)
-    with connect(settings, topics) as connection, ThreadPoolExecutor(max_workers=1) as pool:
+    with connect(settings, topics, role="detector") as connection, ThreadPoolExecutor(max_workers=1) as pool:
         publisher = pool.submit(publish_frames, settings, frames, speed, stop)
 
         def report_failure(future):
@@ -143,7 +209,15 @@ def run_demo(settings, frames, speed, detector, end, record):
         publisher.add_done_callback(report_failure)
         try:
             timeout = TIMEOUT + (STEP.total_seconds() / speed if speed else 0)
-            consume(connection, settings, detector, end, record, timeout)
+            consume(
+                connection,
+                settings,
+                detector,
+                end,
+                record,
+                timeout,
+                db_conn=db_conn,
+)
             publisher.result()
         finally:
             stop.set()
