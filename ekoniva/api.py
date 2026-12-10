@@ -1,9 +1,9 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Query, Response
 from psycopg import Error
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
-from . import database
+from . import database, stream
 from .auth import get_current_user, CONFIRM_ROLES
 
 app = FastAPI(
@@ -192,3 +192,46 @@ def audit(user=Depends(get_current_user)):
             LIMIT 100
             """
         ).fetchall()
+
+
+@app.get("/stream/health")
+def stream_health(response: Response, user=Depends(get_current_user)):
+    try:
+        with database.connect() as conn:
+            status = stream.health(conn, stream.utc_now())
+    except Error:
+        status = {"ready": False}
+    if not status["ready"]:
+        response.status_code = 503
+    return status
+
+
+def stream_snapshot(cow_id=None):
+    with database.connect() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        now, = conn.execute("SELECT NOW()").fetchone()
+        return now, stream.health(conn, now), stream.cow_statuses(conn, cow_id)
+
+
+@app.get("/stream/cows/{cow_id}")
+def stream_cow(cow_id: str, user=Depends(get_current_user)):
+    now, status, rows = stream_snapshot(cow_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Cow not registered in stream")
+    cow, = stream.queue_rows(rows, now)
+    del cow["rank"]
+    return {"as_of": now, "stream": status, "cow": cow}
+
+
+@app.get("/stream/queue")
+def stream_queue(
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    user=Depends(get_current_user),
+):
+    now, status, rows = stream_snapshot()
+    queue = stream.queue_rows(rows, now)
+    return {
+        "as_of": now, "stream": status, "total": len(queue),
+        "items": queue[offset:offset + limit],
+    }

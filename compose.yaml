@@ -5,7 +5,8 @@ x-postgres-env: &postgres-env
 
 services:
   mosquitto:
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.1.4-alpine
+    restart: unless-stopped
     entrypoint: ["/bin/sh", "/mqtt-init.sh"]
     environment:
       MQTT_SENSOR_PASSWORD: ${MQTT_SENSOR_PASSWORD:?Required}
@@ -13,11 +14,17 @@ services:
       MQTT_MEASUREMENTS_TOPIC: ${MQTT_MEASUREMENTS_TOPIC:-ekoniva/demo/measurements}
       MQTT_CLOCK_TOPIC: ${MQTT_CLOCK_TOPIC:-ekoniva/demo/clock}
       MQTT_ALERTS_TOPIC: ${MQTT_ALERTS_TOPIC:-ekoniva/demo/alerts}
+      STREAM_SENSOR_PASSWORD: ${STREAM_SENSOR_PASSWORD:-}
+      STREAM_WORKER_PASSWORD: ${STREAM_WORKER_PASSWORD:-}
+      STREAM_READER_PASSWORD: ${STREAM_READER_PASSWORD:-}
+      STREAM_MEASUREMENTS_TOPIC: ${STREAM_MEASUREMENTS_TOPIC:-ekoniva/live/measurements}
+      STREAM_ALERTS_TOPIC: ${STREAM_ALERTS_TOPIC:-ekoniva/live/alerts}
     ports:
       - "127.0.0.1:${MQTT_PORT:-1883}:1883"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mqtt-init.sh:/mqtt-init.sh:ro
+      - mosquitto_data:/mosquitto/data
     healthcheck:
       test: ["CMD-SHELL", "mosquitto_pub -h 127.0.0.1 -u detector -P \"$$MQTT_DETECTOR_PASSWORD\" -t ekoniva/health -m ok"]
       interval: 2s
@@ -26,13 +33,12 @@ services:
 
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment: *postgres-env
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - ./db/002_api.sql:/docker-entrypoint-initdb.d/zz_002_api.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -53,11 +59,11 @@ services:
       - |
         export PGPASSWORD="$$POSTGRES_PASSWORD"
         exec psql -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" \
-          --single-transaction -v ON_ERROR_STOP=1 \
-          -f /migrations/init.sql -f /migrations/002_api.sql
+          --single-transaction -v ON_ERROR_STOP=1 -f /migrations/migrate.sql
 
   api:
     build: .
+    restart: unless-stopped
     environment:
       <<: *postgres-env
       POSTGRES_HOST: postgres
@@ -77,5 +83,35 @@ services:
       timeout: 3s
       retries: 10
 
+  worker:
+    profiles: [live]
+    build: .
+    command: ["python", "-m", "ekoniva.worker", "run"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      <<: *postgres-env
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      STREAM_MQTT_HOST: ${STREAM_MQTT_HOST:-mosquitto}
+      STREAM_MQTT_PORT: ${STREAM_MQTT_PORT:-1883}
+      STREAM_MQTT_CLIENT_ID: ${STREAM_MQTT_CLIENT_ID:-ekoniva-stream-worker}
+      STREAM_MQTT_CA_FILE: ${STREAM_MQTT_CA_FILE:-}
+      STREAM_WORKER_PASSWORD: ${STREAM_WORKER_PASSWORD:-}
+      STREAM_MEASUREMENTS_TOPIC: ${STREAM_MEASUREMENTS_TOPIC:-ekoniva/live/measurements}
+      STREAM_ALERTS_TOPIC: ${STREAM_ALERTS_TOPIC:-ekoniva/live/alerts}
+      STREAM_GRACE_SECONDS: ${STREAM_GRACE_SECONDS:-120}
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "ekoniva.worker", "health"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+
 volumes:
   postgres_data:
+  mosquitto_data:
