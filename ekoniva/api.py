@@ -1,5 +1,7 @@
 import os
+from datetime import timedelta
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -9,6 +11,7 @@ from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
 from . import database, stream
+from .accounts import read_accounts
 from .auth import get_current_user, CONFIRM_ROLES
 from .demo import load_run
 
@@ -26,6 +29,22 @@ def dashboard():
     return FileResponse(WEB / "index.html")
 
 
+@app.get("/workspace/config")
+def workspace_config(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"named_accounts": bool(os.getenv("API_USERS_FILE"))}
+
+
+@app.get("/workspace/session")
+def workspace_session(response: Response, user=Depends(get_current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        **user,
+        "can_confirm": user["role"] in CONFIRM_ROLES,
+        "mode": "replay" if os.getenv("DEMO_RUN_DIR") else "live",
+    }
+
+
 @app.get("/demo/run")
 def demo_run(response: Response, user=Depends(get_current_user)):
     run_dir = os.getenv("DEMO_RUN_DIR")
@@ -41,6 +60,14 @@ def demo_run(response: Response, user=Depends(get_current_user)):
 
 @app.get("/health")
 def health():
+    named_path = os.getenv("API_USERS_FILE")
+    if named_path:
+        try:
+            accounts = read_accounts(Path(named_path))
+        except (OSError, ValueError) as error:
+            raise HTTPException(status_code=503, detail="Accounts not ready") from error
+        if not accounts:
+            raise HTTPException(status_code=503, detail="Accounts not ready")
     try:
         with database.connect() as conn:
             ready, = conn.execute(
@@ -119,6 +146,21 @@ def cow_card(cow_id: str, user=Depends(get_current_user)):
         }
 
 
+@app.get("/cows/{cow_id}/readings")
+def recent_readings(cow_id: str, through: AwareDatetime, user=Depends(get_current_user)):
+    with database.connect() as conn:
+        conn.row_factory = dict_row
+        return conn.execute(
+            """
+            SELECT ts, activity, rumination, quality_flag
+            FROM readings
+            WHERE cow_id = %s AND ts BETWEEN %s AND %s
+            ORDER BY ts
+            """,
+            (cow_id, through - timedelta(hours=24), through),
+        ).fetchall()
+
+
 def write_audit(conn, user, cow_id, alert_ts, outcome):
     conn.execute(
         """
@@ -179,7 +221,7 @@ def confirm_alert(
             VALUES (%s, %s, %s)
             ON CONFLICT (cow_id, alert_ts)
                 DO NOTHING
-            RETURNING cow_id
+            RETURNING confirmed_by
             """,
             (cow_id, alert_ts, user["username"]),
         ).fetchone()
@@ -187,6 +229,11 @@ def confirm_alert(
         outcome = (
             "success" if result else "already_confirmed"
         )
+        if result is None:
+            result = conn.execute(
+                "SELECT confirmed_by FROM alert_confirmations WHERE cow_id = %s AND alert_ts = %s",
+                (cow_id, alert_ts),
+            ).fetchone()
 
         write_audit(
             conn, user, cow_id, alert_ts, outcome
@@ -196,6 +243,7 @@ def confirm_alert(
             "cow_id": cow_id,
             "status": outcome,
             "confirmed": True,
+            "confirmed_by": result[0],
         }
 
 
@@ -253,11 +301,25 @@ def stream_cow(cow_id: str, user=Depends(get_current_user)):
 def stream_queue(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    q: str = Query("", max_length=80),
+    state: Literal["all", "open", "no_data", "pending"] = "all",
     user=Depends(get_current_user),
 ):
     now, status, rows = stream_snapshot()
     queue = stream.queue_rows(rows, now)
+    query = q.strip().casefold()
+    visible = [row for row in queue if query in row["cow_id"].casefold() and (
+        state == "all"
+        or (state == "open" and row["window_status"] == "open")
+        or (state == "no_data" and row["status"] == "no_data")
+        or (state == "pending" and row["alert_ts"] is not None and row["confirmed_by"] is None)
+    )]
     return {
-        "as_of": now, "stream": status, "total": len(queue),
-        "items": queue[offset:offset + limit],
+        "as_of": now, "stream": status, "total": len(visible),
+        "summary": {
+            "cows": len(queue),
+            "open": sum(row["window_status"] == "open" for row in queue),
+            "offline": sum(row["status"] == "no_data" for row in queue),
+        },
+        "items": visible[offset:offset + limit],
     }
