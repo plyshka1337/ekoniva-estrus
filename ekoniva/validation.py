@@ -5,9 +5,10 @@ from .detector import Measurement
 
 
 def validate_measurement(raw):
-    payload = json.loads(raw)
-    measurement = Measurement.from_message(payload)
+    return validate_packet(Measurement.from_message(json.loads(raw)))
 
+
+def validate_packet(measurement):
     activity = measurement.activity
     rumination = measurement.rumination
 

@@ -1,15 +1,16 @@
 """Замена выгрузок последнего успешного прогона."""
 
+import json
 import shutil
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 RUN_FILES = {
-    "measurements.csv", "truth.csv", "exposure.csv", "scenario.json", "alerts.csv", "statuses.csv",
+    "measurements.csv", "exposure.csv", "scenario.json", "alerts.csv", "statuses.csv",
 }
 DERIVED_FILES = {
-    "windows.csv", "evaluation/metrics.json", "evaluation/matches.csv",
+    "truth.csv", "windows.csv", "evaluation/metrics.json", "evaluation/matches.csv",
     "evaluation/matches_within_event.csv",
 }
 
@@ -28,8 +29,15 @@ def snapshot(out: Path):
             raise ValueError(f"В папке выгрузки есть посторонний файл или каталог: {path}")
         stat = path.stat()
         files[name] = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
-    if out.exists() and any(out.iterdir()) and not RUN_FILES <= files.keys():
-        raise ValueError(f"В папке нет полного набора файлов предыдущего прогона: {out}")
+    if files:
+        complete = RUN_FILES <= files.keys()
+        if complete and "truth.csv" not in files:
+            scenario = json.loads((out / "scenario.json").read_text(encoding="utf-8"))
+            complete = scenario.get("evaluation") == "unlabeled"
+        if not complete:
+            raise ValueError(f"В папке нет полного набора файлов прогона: {out}")
+    elif out.exists() and any(out.iterdir()):
+        raise ValueError(f"В папке нет файлов предыдущего прогона: {out}")
     return files
 
 
