@@ -1,16 +1,42 @@
+import os
+from pathlib import Path
+
 from fastapi import FastAPI, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from psycopg import Error
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
 from . import database, stream
 from .auth import get_current_user, CONFIRM_ROLES
+from .demo import load_run
 
 app = FastAPI(
     title="Ekoniva API",
     description="Cattle monitoring and estrus detection",
     version="0.1.0",
 )
+WEB = Path(__file__).with_name("web")
+app.mount("/assets", StaticFiles(directory=WEB), name="assets")
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/demo/run")
+def demo_run(response: Response, user=Depends(get_current_user)):
+    run_dir = os.getenv("DEMO_RUN_DIR")
+    if not run_dir:
+        raise HTTPException(status_code=503, detail="Запустите стенд с compose.demo.yaml.")
+    try:
+        run = load_run(Path(run_dir))
+    except (OSError, ValueError, KeyError) as error:
+        raise HTTPException(status_code=503, detail="Выгрузка демо недоступна. Проверьте лог сервиса demo.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return {**run, "can_confirm": user["role"] in CONFIRM_ROLES}
 
 
 @app.get("/health")

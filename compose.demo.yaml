@@ -1,0 +1,39 @@
+services:
+  demo:
+    build: .
+    command: ["python", "-m", "ekoniva", "mqtt-demo", "--out", "/demo/runs"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ekoniva}
+      POSTGRES_USER: ${POSTGRES_USER:-ekoniva}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ekoniva_dev}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      MQTT_SENSOR_PASSWORD: ${MQTT_SENSOR_PASSWORD:?Required}
+      MQTT_DETECTOR_PASSWORD: ${MQTT_DETECTOR_PASSWORD:?Required}
+      MQTT_MEASUREMENTS_TOPIC: ${MQTT_MEASUREMENTS_TOPIC:-ekoniva/demo/measurements}
+      MQTT_CLOCK_TOPIC: ${MQTT_CLOCK_TOPIC:-ekoniva/demo/clock}
+      MQTT_ALERTS_TOPIC: ${MQTT_ALERTS_TOPIC:-ekoniva/demo/alerts}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mosquitto:
+        condition: service_healthy
+    volumes:
+      - demo_runs:/demo
+  api:
+    environment:
+      DEMO_RUN_DIR: /demo/runs
+      API_TECHNICIAN_PASSWORD: ${API_TECHNICIAN_PASSWORD:?Required for demo}
+      API_ZOOTECHNICIAN_PASSWORD: ${API_ZOOTECHNICIAN_PASSWORD:?Required for demo}
+      API_MANAGER_PASSWORD: ${API_MANAGER_PASSWORD:?Required for demo}
+      API_ADMIN_PASSWORD: ${API_ADMIN_PASSWORD:?Required for demo}
+    depends_on:
+      demo:
+        condition: service_completed_successfully
+    volumes:
+      - demo_runs:/demo:ro
+
+volumes:
+  demo_runs:
