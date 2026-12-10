@@ -1,0 +1,27 @@
+services:
+  demo:
+    environment:
+      REPLAY_CALIBRATION_END: ${REPLAY_CALIBRATION_END:-}
+    command:
+      - python
+      - -m
+      - ekoniva
+      - replay
+      - --measurements
+      - /input/measurements.csv
+      - --start
+      - ${REPLAY_START:?Required}
+      - --end
+      - ${REPLAY_END:?Required}
+      - --source
+      - ${REPLAY_SOURCE:-Historical recording}
+      - --mqtt
+      - --out
+      - /demo/runs
+    volumes:
+      - type: bind
+        source: ${REPLAY_INPUT_DIR:?Required}
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false

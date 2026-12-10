@@ -1,0 +1,67 @@
+x-pilot-db: &pilot-db
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a dedicated PostgreSQL password}
+
+services:
+  postgres:
+    environment: *pilot-db
+  migrate:
+    environment: *pilot-db
+  mosquitto:
+    volumes:
+      - ./mosquitto.pilot.conf:/mosquitto/config/mosquitto.conf:ro
+      - type: bind
+        source: ${PILOT_CONFIG_DIR:?Required}/mqtt
+        target: /run/pilot-mqtt
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h 127.0.0.1 -p 1883 --cafile /run/pilot-mqtt/ca.crt -u detector -P \"$$MQTT_DETECTOR_PASSWORD\" -t ekoniva/health -m ok"]
+  api:
+    user: "${PILOT_API_UID:-10001}:${PILOT_API_GID:-10001}"
+    environment:
+      <<: *pilot-db
+      API_USERS_FILE: /run/pilot-api/accounts.json
+      API_TECHNICIAN_PASSWORD: ""
+      API_ZOOTECHNICIAN_PASSWORD: ""
+      API_MANAGER_PASSWORD: ""
+      API_ADMIN_PASSWORD: ""
+    command:
+      - python
+      - -m
+      - uvicorn
+      - ekoniva.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --ssl-certfile
+      - /run/pilot-api/server.crt
+      - --ssl-keyfile
+      - /run/pilot-api/server.key
+    volumes:
+      - type: bind
+        source: ${PILOT_CONFIG_DIR:?Required}/api
+        target: /run/pilot-api
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import ssl; from urllib.request import urlopen; urlopen('https://127.0.0.1:8000/health', context=ssl.create_default_context(cafile='/run/pilot-api/ca.crt'), timeout=2).close()"
+  worker:
+    environment:
+      <<: *pilot-db
+      STREAM_MQTT_HOST: mosquitto
+      STREAM_MQTT_PORT: "1883"
+      STREAM_MQTT_CA_FILE: /run/pilot-mqtt-ca.crt
+    volumes:
+      - type: bind
+        source: ${PILOT_CONFIG_DIR:?Required}/mqtt/ca.crt
+        target: /run/pilot-mqtt-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
