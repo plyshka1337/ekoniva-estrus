@@ -3,15 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Командный стенд мониторинга молочного стада на синтетических сценариях">
-  <title>ЭкоНива · Мониторинг стада</title>
+  <meta name="description" content="Мониторинг молочного стада, окна осеменения и контроль качества измерений">
+  <title>Мониторинг стада</title>
   <link rel="stylesheet" href="/assets/dashboard.css">
   <script src="/assets/dashboard.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="ЭкоНива, начало демонстрации"><span class="brand-mark" aria-hidden="true">Э</span>ЭкоНива</a>
+      <a class="brand" href="/">Контроль воспроизводства</a>
+      <nav class="navigation" id="navigation" aria-label="Разделы" hidden>
+        <button type="button" data-view="monitor" aria-controls="monitor" aria-current="page">Стадо</button>
+        <button type="button" data-view="evaluation" aria-controls="evaluation">Оценка</button>
+        <button type="button" data-view="audit" aria-controls="audit" hidden>Журнал</button>
+      </nav>
       <div class="session" id="session" hidden>
         <span id="session-role"></span>
         <button class="button subtle" id="logout" type="button">Сменить роль</button>
@@ -21,9 +26,7 @@
 
   <main class="shell">
     <section class="panel sign-in" id="signin" aria-labelledby="signin-title">
-      <p class="context">Учебный стенд</p>
-      <h1 id="signin-title">Мониторинг стада</h1>
-      <p class="muted">Войдите под одной из ролей, чтобы увидеть алерты и историю пяти синтетических коров.</p>
+      <h1 id="signin-title">Вход в систему</h1>
       <form id="login-form">
         <label for="role">Роль</label>
         <select id="role" name="username" autocomplete="username">
@@ -32,84 +35,107 @@
           <option value="manager">Руководитель</option>
           <option value="admin">Администратор</option>
         </select>
-        <label for="password">Пароль роли из .env</label>
+        <label for="password">Пароль</label>
         <input id="password" type="password" autocomplete="current-password" required>
         <button class="button primary" id="login" type="submit">Войти</button>
         <p class="feedback" id="login-feedback" role="alert" hidden></p>
       </form>
     </section>
 
-    <section id="dashboard" aria-labelledby="dashboard-title" hidden>
-      <div class="heading">
-        <div>
-          <p class="context">Учебный стенд</p>
+    <div id="dashboard" hidden>
+      <section id="monitor" aria-labelledby="dashboard-title">
+        <div class="heading">
           <h1 id="dashboard-title" tabindex="-1">Мониторинг стада</h1>
-          <p class="muted">Синтетический прогон через MQTT. Все времена показаны в UTC.</p>
+          <section class="panel time-panel" aria-labelledby="time-title">
+            <div class="time-heading">
+              <label id="time-title" for="time-step">Срез измерений</label>
+              <output id="model-time" class="model-time" for="time-step"></output>
+            </div>
+            <div class="time-controls">
+              <button class="button subtle" type="button" id="prev-step" aria-label="На один интервал назад">‹</button>
+              <input id="time-step" type="range" min="0" max="0" value="0">
+              <button class="button subtle" type="button" id="next-step" aria-label="На один интервал вперёд">›</button>
+            </div>
+          </section>
         </div>
-        <output id="model-time" class="model-time" for="time-step"></output>
-      </div>
 
-      <section class="panel time-panel" aria-labelledby="time-title">
-        <label class="section-label" id="time-title" for="time-step">Модельное время</label>
-        <div class="time-controls">
-          <button class="button subtle" type="button" id="prev-step" aria-label="На один интервал назад">‹</button>
-          <input id="time-step" type="range" min="0" max="0" value="0">
-          <button class="button subtle" type="button" id="next-step" aria-label="На один интервал вперёд">›</button>
+        <dl class="summary" aria-label="Сводка на выбранное время">
+          <div class="panel"><dt>Коров под наблюдением</dt><dd id="cow-count">—</dd></div>
+          <div class="panel"><dt>Открытые окна</dt><dd id="open-count">—</dd></div>
+          <div class="panel"><dt>Потеря связи &gt; 12 ч</dt><dd id="offline-count">—</dd></div>
+        </dl>
+
+        <div class="workspace">
+          <section class="panel queue" aria-labelledby="queue-title">
+            <div class="panel-heading queue-heading">
+              <h2 id="queue-title">Очередь наблюдения</h2>
+              <span class="muted queue-count" id="queue-count" role="status"></span>
+            </div>
+            <div class="filters" role="search" aria-label="Фильтры очереди">
+              <label>
+                <span>Корова</span>
+                <input id="cow-search" type="search" placeholder="Поиск по ID" autocomplete="off" maxlength="64">
+              </label>
+              <label>
+                <span>Показать</span>
+                <select id="queue-filter">
+                  <option value="all">Все состояния</option>
+                  <option value="open">Открытые окна</option>
+                  <option value="pending">Ожидают подтверждения</option>
+                  <option value="no_data">Потеря связи</option>
+                </select>
+              </label>
+            </div>
+            <div class="table-scroll" id="queue-table">
+              <table>
+                <thead><tr><th scope="col">Корова</th><th scope="col">Состояние</th><th scope="col">Окно осеменения</th></tr></thead>
+                <tbody id="queue-rows"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="queue-empty" hidden>
+              <p>По заданным условиям коров нет.</p>
+              <button type="button" class="button subtle" id="clear-filters">Сбросить фильтры</button>
+            </div>
+          </section>
+
+          <section class="panel cow-card" aria-labelledby="card-title">
+            <div class="panel-heading card-heading">
+              <h2 id="card-title" tabindex="-1">—</h2>
+              <span class="badge" id="card-status"></span>
+            </div>
+            <div id="card-content"></div>
+            <p id="card-message" class="feedback card-message" role="status" hidden></p>
+          </section>
         </div>
       </section>
 
-      <dl class="summary" aria-label="Сводка на выбранное время">
-        <div class="panel"><dt>Коров под наблюдением</dt><dd id="cow-count">—</dd></div>
-        <div class="panel"><dt>Открытые окна</dt><dd id="open-count">—</dd></div>
-        <div class="panel"><dt>Потеря связи &gt; 12 ч</dt><dd id="offline-count">—</dd></div>
-      </dl>
-
-      <div class="workspace">
-        <section class="panel queue" aria-labelledby="queue-title">
-          <div class="panel-heading">
-            <h2 id="queue-title">Стадо и окна</h2>
-            <p class="muted">Открытые окна в начале списка</p>
-          </div>
+      <section id="evaluation" aria-labelledby="evaluation-title" hidden>
+        <div class="heading"><h1 id="evaluation-title" tabindex="-1">Оценка детекции</h1></div>
+        <div class="panel details-panel">
+          <div class="panel-heading"><h2>Проверка прогона</h2><p class="muted">Алерты сопоставлены с разметкой синтетического прогона.</p></div>
+          <dl class="run-totals" id="run-totals"></dl>
           <div class="table-scroll">
             <table>
-              <thead><tr><th scope="col">Корова</th><th scope="col">Состояние</th><th scope="col">Окно</th></tr></thead>
-              <tbody id="queue-rows"></tbody>
+              <thead><tr><th scope="col">Корова</th><th scope="col">Заданное начало, UTC</th><th scope="col">Результат</th></tr></thead>
+              <tbody id="evaluation-rows"></tbody>
             </table>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="panel cow-card" aria-labelledby="card-title">
-          <div class="panel-heading card-heading">
-            <div><p class="context">Карточка коровы</p><h2 id="card-title" tabindex="-1">—</h2></div>
-            <span class="badge" id="card-status"></span>
+      <section id="audit" aria-labelledby="audit-title" hidden>
+        <div class="heading"><h1 id="audit-title" tabindex="-1">Журнал подтверждений</h1></div>
+        <div class="panel details-panel">
+          <p id="audit-message" class="feedback" role="status" hidden></p>
+          <div class="table-scroll" id="audit-table" hidden>
+            <table>
+              <thead><tr><th scope="col">Записано, UTC</th><th scope="col">Роль</th><th scope="col">Корова</th><th scope="col">Результат</th></tr></thead>
+              <tbody id="audit-rows"></tbody>
+            </table>
           </div>
-          <div id="card-content"></div>
-          <p id="card-message" class="feedback card-message" role="status" hidden></p>
-        </section>
-      </div>
-
-      <section class="panel details-panel" aria-labelledby="evaluation-title">
-        <div class="panel-heading"><h2 id="evaluation-title">Проверка прогона</h2><p class="muted">Сопоставление алертов с заданными событиями за весь синтетический прогон</p></div>
-        <dl class="run-totals" id="run-totals"></dl>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th scope="col">Корова</th><th scope="col">Заданное начало</th><th scope="col">Оценка детекции</th></tr></thead>
-            <tbody id="evaluation-rows"></tbody>
-          </table>
         </div>
       </section>
-
-      <section class="panel details-panel" id="audit" aria-labelledby="audit-title" hidden>
-        <div class="panel-heading"><h2 id="audit-title">Журнал подтверждений</h2><p class="muted">Доступ администратора</p></div>
-        <p id="audit-message" class="feedback" role="status" hidden></p>
-        <div class="table-scroll" id="audit-table" hidden>
-          <table>
-            <thead><tr><th scope="col">Записано, UTC</th><th scope="col">Роль</th><th scope="col">Корова</th><th scope="col">Результат</th></tr></thead>
-            <tbody id="audit-rows"></tbody>
-          </table>
-        </div>
-      </section>
-    </section>
+    </div>
   </main>
 
   <template id="card-template">

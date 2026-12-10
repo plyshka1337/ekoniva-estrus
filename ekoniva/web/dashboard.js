@@ -20,6 +20,9 @@ const fullTime = new Intl.DateTimeFormat("ru-RU", {
 const hhmm = new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const timeStep = $("time-step");
+const search = $("cow-search");
+const filter = $("queue-filter");
+const tabs = $("navigation").querySelectorAll("button[data-view]");
 let active = null;
 
 const dateTime = (ts) => ts == null || ts === "" ? "—" : fullTime.format(new Date(ts));
@@ -54,7 +57,7 @@ async function request(url, token, method = "GET") {
     cache: "no-store",
     signal: AbortSignal.timeout(10000),
   });
-  if (response.status === 401) throw new Error("Проверьте роль и пароль в .env.");
+  if (response.status === 401) throw new Error("Неверная роль или пароль.");
   if (response.status === 403) throw new Error("Недостаточно прав для подтверждения алерта.");
   if (response.status === 503 && url === "/demo/run") {
     const body = await response.json();
@@ -91,19 +94,20 @@ function queueAt(step) {
   ));
 }
 
-function render() {
-  const step = active.run.steps[Number(timeStep.value)];
-  const queue = queueAt(step);
-  const timestamp = `${dateTime(step.ts)} UTC`;
-  $("model-time").textContent = timestamp;
-  timeStep.setAttribute("aria-valuetext", timestamp);
-  $("prev-step").disabled = timeStep.value === timeStep.min;
-  $("next-step").disabled = timeStep.value === timeStep.max;
-  $("cow-count").textContent = queue.length;
-  $("open-count").textContent = queue.filter((cow) => cow.window === "open").length;
-  $("offline-count").textContent = queue.filter((cow) => cow.status === "no_data").length;
-
-  $("queue-rows").replaceChildren(...queue.map((cow) => {
+function renderQueue(queue = queueAt(active.run.steps[Number(timeStep.value)])) {
+  const query = search.value.trim().toLowerCase();
+  const view = filter.value;
+  const visible = queue.filter((cow) => {
+    if (!cow.cow_id.toLowerCase().includes(query)) return false;
+    if (view === "open") return cow.window === "open";
+    if (view === "no_data") return cow.status === "no_data";
+    if (view === "pending") return cow.alert && !cow.alert.confirmed_by;
+    return true;
+  });
+  $("queue-count").textContent = `${visible.length} из ${queue.length}`;
+  $("queue-empty").hidden = visible.length > 0;
+  $("queue-table").hidden = visible.length === 0;
+  $("queue-rows").replaceChildren(...visible.map((cow) => {
     const selected = cow.cow_id === active.cowId;
     const row = node("tr", "");
     row.classList.toggle("selected", selected);
@@ -122,11 +126,27 @@ function render() {
     windowCell.className = "window-cell";
     windowCell.append(badge(node("span", ""), cow.window));
     if (cow.alert) {
-      windowCell.append(node("small", formatWindow(cow.alert)));
+      const hours = node("small", formatWindow(cow.alert));
+      hours.className = "window-hours";
+      windowCell.append(hours);
       windowCell.append(node("small", cow.alert.confirmed_by ? "Алерт подтверждён" : "Ожидает подтверждения"));
     }
     return row;
   }));
+}
+
+function render() {
+  const step = active.run.steps[Number(timeStep.value)];
+  const queue = queueAt(step);
+  const timestamp = `${dateTime(step.ts)} UTC`;
+  $("model-time").textContent = timestamp;
+  timeStep.setAttribute("aria-valuetext", timestamp);
+  $("prev-step").disabled = timeStep.value === timeStep.min;
+  $("next-step").disabled = timeStep.value === timeStep.max;
+  $("cow-count").textContent = queue.length;
+  $("open-count").textContent = queue.filter((cow) => cow.window === "open").length;
+  $("offline-count").textContent = queue.filter((cow) => cow.status === "no_data").length;
+  renderQueue(queue);
   const cow = queue.find((item) => item.cow_id === active.cowId);
   renderCard(cow, Date.parse(step.ts));
 }
@@ -230,8 +250,8 @@ function plot(canvas, values, baseline, end, interval, alertTs) {
   const x = (ts) => 32 + (width - 51) * (ts - start) / (end - start);
   const y = (value) => 10 + (height - 33) * (1 - value / max);
 
-  ctx.strokeStyle = "#dce6dd";
-  ctx.fillStyle = "#52665c";
+  ctx.strokeStyle = "#dfe6f0";
+  ctx.fillStyle = "#516076";
   for (const tick of [0, max / 2, max]) {
     ctx.beginPath();
     ctx.moveTo(x(start), y(tick));
@@ -245,7 +265,7 @@ function plot(canvas, values, baseline, end, interval, alertTs) {
     ctx.fillText(hhmm.format(ts), x(ts), height - 5);
   }
   if (baseline !== "") {
-    ctx.strokeStyle = "#7b8d82";
+    ctx.strokeStyle = "#7b8b9e";
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(x(start), y(Number(baseline)));
@@ -254,7 +274,7 @@ function plot(canvas, values, baseline, end, interval, alertTs) {
     ctx.setLineDash([]);
   }
   if (alertTs !== null) {
-    ctx.strokeStyle = "#9c5841";
+    ctx.strokeStyle = "#a45b40";
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.moveTo(x(alertTs), y(max));
@@ -262,7 +282,7 @@ function plot(canvas, values, baseline, end, interval, alertTs) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  const color = canvas.dataset.plot === "activity" ? "#1c6950" : "#365f7d";
+  const color = canvas.dataset.plot === "activity" ? "#2855a2" : "#237356";
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -330,7 +350,6 @@ async function confirmAlert(alert) {
   }
   if (active !== session) return;
   render();
-  if (session.role === "admin") loadAudit(session);
 }
 
 function renderEvaluation(run) {
@@ -354,6 +373,7 @@ function renderEvaluation(run) {
 }
 
 async function loadAudit(session) {
+  message("audit-message", "Загружаем журнал…");
   try {
     const entries = await request("/audit", session.token);
     if (active !== session) return;
@@ -368,6 +388,17 @@ async function loadAudit(session) {
   } catch (error) {
     if (active === session) message("audit-message", error.message, true);
   }
+}
+
+function showView(view) {
+  for (const tab of tabs) {
+    const selected = tab.dataset.view === view;
+    $(tab.dataset.view).hidden = !selected;
+    if (selected) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  $(view).querySelector("h1").focus();
+  if (view === "audit") loadAudit(active);
 }
 
 $("login-form").addEventListener("submit", async (event) => {
@@ -392,14 +423,15 @@ $("login-form").addEventListener("submit", async (event) => {
     active = { role, token, run, alerts, cards: new Map(), pending: new Set(), cowId: selected.cow_id };
     timeStep.max = run.steps.length - 1;
     timeStep.value = Math.max(0, focus);
+    search.value = "";
+    filter.value = "all";
     $("session-role").textContent = roles[role];
-    $("session").hidden = $("dashboard").hidden = false;
+    $("session").hidden = $("navigation").hidden = $("dashboard").hidden = false;
     $("signin").hidden = true;
-    $("audit").hidden = role !== "admin";
+    $("navigation").querySelector('[data-view="audit"]').hidden = role !== "admin";
     renderEvaluation(run);
+    showView("monitor");
     selectCow(selected.cow_id);
-    if (role === "admin") loadAudit(active);
-    $("dashboard-title").focus();
   } catch (error) {
     message("login-feedback", error.message, true);
   } finally {
@@ -411,13 +443,28 @@ $("login-form").addEventListener("submit", async (event) => {
 $("logout").addEventListener("click", () => {
   active = null;
   plotObserver.disconnect();
-  $("dashboard").hidden = $("session").hidden = $("audit-table").hidden = true;
+  $("dashboard").hidden = $("session").hidden = $("navigation").hidden = $("audit-table").hidden = true;
   $("queue-rows").replaceChildren();
   $("card-content").replaceChildren();
   $("audit-rows").replaceChildren();
   message("audit-message");
   $("signin").hidden = false;
   $("role").focus();
+});
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    if (active && !tab.hidden) showView(tab.dataset.view);
+  });
+}
+
+search.addEventListener("input", () => renderQueue());
+filter.addEventListener("change", () => renderQueue());
+$("clear-filters").addEventListener("click", () => {
+  search.value = "";
+  filter.value = "all";
+  renderQueue();
+  search.focus();
 });
 
 timeStep.addEventListener("input", render);
