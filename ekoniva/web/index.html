@@ -28,13 +28,15 @@
     <section class="panel sign-in" id="signin" aria-labelledby="signin-title">
       <h1 id="signin-title">Вход в систему</h1>
       <form id="login-form">
-        <label for="role">Роль</label>
+        <label id="role-label" for="role">Роль</label>
         <select id="role" name="username" autocomplete="username">
           <option value="technician">Техник</option>
           <option value="zootechnician">Зоотехник</option>
           <option value="manager">Руководитель</option>
           <option value="admin">Администратор</option>
         </select>
+        <label id="username-label" for="username" hidden>Логин</label>
+        <input id="username" type="text" autocomplete="username" maxlength="64" hidden disabled>
         <label for="password">Пароль</label>
         <input id="password" type="password" autocomplete="current-password" required>
         <button class="button primary" id="login" type="submit">Войти</button>
@@ -46,7 +48,7 @@
       <section id="monitor" aria-labelledby="dashboard-title">
         <div class="heading">
           <h1 id="dashboard-title" tabindex="-1">Мониторинг стада</h1>
-          <section class="panel time-panel" aria-labelledby="time-title">
+          <section class="panel time-panel" id="replay-time" aria-labelledby="time-title">
             <div class="time-heading">
               <label id="time-title" for="time-step">Срез измерений</label>
               <output id="model-time" class="model-time" for="time-step"></output>
@@ -56,8 +58,14 @@
               <input id="time-step" type="range" min="0" max="0" value="0">
               <button class="button subtle" type="button" id="next-step" aria-label="На один интервал вперёд">›</button>
             </div>
+            <label id="replay-calendar" class="calendar" hidden>Дата в архиве <input id="replay-date" type="date"></label>
+          </section>
+          <section class="panel time-panel" id="live-time" aria-label="Срез потока" hidden>
+            <div class="time-heading"><span>Последний закрытый интервал</span><output id="live-through" class="model-time"></output></div>
+            <button type="button" class="button subtle" id="refresh-live">Обновить</button>
           </section>
         </div>
+        <p id="source-note" class="feedback source-note" role="status" hidden></p>
 
         <dl class="summary" aria-label="Сводка на выбранное время">
           <div class="panel"><dt>Коров под наблюдением</dt><dd id="cow-count">—</dd></div>
@@ -93,8 +101,13 @@
               </table>
             </div>
             <div class="empty-state" id="queue-empty" hidden>
-              <p>По заданным условиям коров нет.</p>
+              <p id="queue-empty-text">По заданным условиям коров нет.</p>
               <button type="button" class="button subtle" id="clear-filters">Сбросить фильтры</button>
+            </div>
+            <div class="paging" id="paging" hidden>
+              <button type="button" class="button subtle" id="previous-page">Назад</button>
+              <output id="queue-page"></output>
+              <button type="button" class="button subtle" id="next-page">Дальше</button>
             </div>
           </section>
 
@@ -112,14 +125,28 @@
       <section id="evaluation" aria-labelledby="evaluation-title" hidden>
         <div class="heading"><h1 id="evaluation-title" tabindex="-1">Оценка детекции</h1></div>
         <div class="panel details-panel">
-          <div class="panel-heading"><h2>Проверка прогона</h2><p class="muted">Алерты сопоставлены с разметкой синтетического прогона.</p></div>
+          <div class="panel-heading">
+            <h2>Проверка прогона</h2>
+            <p class="muted" id="evaluation-source" hidden></p>
+            <p class="muted" id="evaluation-note"></p>
+          </div>
           <dl class="run-totals" id="run-totals"></dl>
-          <div class="table-scroll">
+          <div class="table-scroll" id="evaluation-table">
             <table>
               <thead><tr><th scope="col">Корова</th><th scope="col">Заданное начало, UTC</th><th scope="col">Результат</th></tr></thead>
               <tbody id="evaluation-rows"></tbody>
             </table>
           </div>
+          <section id="daily-fit" class="daily-fit" aria-labelledby="daily-fit-title" hidden>
+            <h3 id="daily-fit-title">Подгонка суточного профиля</h3>
+            <p class="muted" id="daily-fit-note"></p>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Корова</th><th scope="col">Пакеты: подгонка / проверка</th><th scope="col">Ошибка активности</th><th scope="col">Ошибка жвачки, мин</th></tr></thead>
+                <tbody id="daily-fit-rows"></tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -147,7 +174,7 @@
     <section class="plot-section" aria-label="Измерения за 24 часа">
       <div class="plot-caption">
         <span>Измерения за 24 часа</span>
-        <span class="plot-legend"><span>Норма</span><span class="alert-legend" data-field="alert-marker" hidden>Алерт</span></span>
+        <span class="plot-legend"><span>Норма правила</span><span class="profile-legend" data-field="daily-profile" hidden>Суточный профиль</span><span class="alert-legend" data-field="alert-marker" hidden>Алерт</span></span>
       </div>
       <figure><figcaption>Активность <b data-field="activity"></b></figcaption><canvas role="img" data-plot="activity"></canvas></figure>
       <figure><figcaption>Жвачка <b data-field="rumination"></b></figcaption><canvas role="img" data-plot="rumination"></canvas></figure>
