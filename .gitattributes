@@ -1,2 +1,3 @@
 runs/**/*.csv text eol=crlf
 *.sh text eol=lf
+docs/evaluation_results/demo/windows.csv text eol=crlf

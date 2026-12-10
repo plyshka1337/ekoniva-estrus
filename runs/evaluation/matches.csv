@@ -1,3 +1,0 @@
-cow_id,outcome,alert_ts,true_start,delay_h,start_error_h,recommendation_ts,window_hit,ampm_hit
-C-001,TP,2026-12-01T10:00:00Z,2026-12-01T08:00:00Z,2.0,0.0,2026-12-01T16:00:00Z,1,1
-C-002,FN,,2026-12-01T08:00:00Z,,,,,
