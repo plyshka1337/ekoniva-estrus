@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException
+from psycopg import Error
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
@@ -14,6 +15,21 @@ app = FastAPI(
 
 @app.get("/health")
 def health():
+    try:
+        with database.connect() as conn:
+            ready, = conn.execute(
+                """
+                SELECT to_regclass('public.cows') IS NOT NULL
+                   AND to_regclass('public.readings') IS NOT NULL
+                   AND to_regclass('public.alerts') IS NOT NULL
+                   AND to_regclass('public.alert_confirmations') IS NOT NULL
+                   AND to_regclass('public.audit_log') IS NOT NULL
+                """
+            ).fetchone()
+    except Error:
+        ready = False
+    if not ready:
+        raise HTTPException(status_code=503, detail="Database not ready")
     return {"status": "ok"}
 
 

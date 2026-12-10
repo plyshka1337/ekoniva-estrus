@@ -1,3 +1,8 @@
+x-postgres-env: &postgres-env
+  POSTGRES_DB: ${POSTGRES_DB:-ekoniva}
+  POSTGRES_USER: ${POSTGRES_USER:-ekoniva}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ekoniva_dev}
+
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.22
@@ -21,10 +26,7 @@ services:
 
   postgres:
     image: postgres:16
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-ekoniva}
-      POSTGRES_USER: ${POSTGRES_USER:-ekoniva}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ekoniva_dev}
+    environment: *postgres-env
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -35,6 +37,44 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+  migrate:
+    image: postgres:16
+    environment: *postgres-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./db:/migrations:ro
+    command:
+      - sh
+      - -ec
+      - |
+        export PGPASSWORD="$$POSTGRES_PASSWORD"
+        exec psql -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" \
+          --single-transaction -v ON_ERROR_STOP=1 \
+          -f /migrations/init.sql -f /migrations/002_api.sql
+
+  api:
+    build: .
+    environment:
+      <<: *postgres-env
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      API_TECHNICIAN_PASSWORD: ${API_TECHNICIAN_PASSWORD:-}
+      API_ZOOTECHNICIAN_PASSWORD: ${API_ZOOTECHNICIAN_PASSWORD:-}
+      API_MANAGER_PASSWORD: ${API_MANAGER_PASSWORD:-}
+      API_ADMIN_PASSWORD: ${API_ADMIN_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
       retries: 10
 
 volumes:

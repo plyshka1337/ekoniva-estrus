@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!requirements.txt
+!ekoniva/
+!ekoniva/**
+**/__pycache__/
+**/*.py[cod]
