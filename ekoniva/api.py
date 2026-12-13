@@ -14,12 +14,14 @@ from . import database, stream
 from .accounts import read_accounts
 from .auth import get_current_user, CONFIRM_ROLES
 from .demo import load_run
+from .integration_1c import router as onec_router
 
 app = FastAPI(
     title="Ekoniva API",
     description="Cattle monitoring and estrus detection",
     version="0.1.0",
 )
+app.include_router(onec_router)
 WEB = Path(__file__).with_name("web")
 app.mount("/assets", StaticFiles(directory=WEB), name="assets")
 
