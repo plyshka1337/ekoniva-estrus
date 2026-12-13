@@ -3,3 +3,12 @@ __pycache__/
 .venv*/
 .env
 .DS_Store
+
+# Local secrets
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+accounts.json
