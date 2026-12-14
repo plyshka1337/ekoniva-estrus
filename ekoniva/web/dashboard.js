@@ -7,7 +7,12 @@ const states = {
   missing: "Пропуск", no_data: "Нет данных", insufficient_history: "Сбор истории",
   open: "Открыто", upcoming: "Ожидается", expired: "Истекло", no_window: "Без окна",
 };
-const outcomes = { denied: "Отказано", success: "Подтверждён", already_confirmed: "Уже подтверждён" };
+const actions = { confirm_alert: "Подтверждение алерта", export_1c: "Заявка в макет 1С" };
+const outcomes = {
+  denied: "Отказано", success: "Подтверждён", already_confirmed: "Уже подтверждён",
+  created: "Заявка создана", already_created: "Уже создана", conflict: "Параметры изменены",
+  not_found: "Алерт не найден", not_confirmed: "Нет подтверждения", unavailable: "Сервис недоступен",
+};
 const windowSources = {
   estimated_start: "Окно отсчитано от оценённого начала охоты.",
   fallback_no_start: "Резервное окно отсчитано от времени алерта.",
@@ -500,13 +505,14 @@ async function loadAudit(session) {
   try {
     const entries = await request("/audit", session.token);
     if (active !== session) return;
-    message("audit-message", entries.length ? "" : "Подтверждений пока нет.");
+    message("audit-message", entries.length ? "" : "Записей пока нет.");
     $("audit-table").hidden = !entries.length;
     $("audit-rows").replaceChildren(...entries.map((item) => {
       const row = node("tr", "");
       const role = roles[item.role] || item.role;
       const subject = item.username === item.role ? role : `${item.username} · ${role}`;
-      row.append(...[dateTime(item.created_at), subject, cowLabel(item.cow_id), outcomes[item.outcome] || item.outcome]
+      row.append(...[dateTime(item.created_at), subject, cowLabel(item.cow_id),
+        actions[item.action] || item.action, outcomes[item.outcome] || item.outcome]
         .map((value) => node("td", value)));
       return row;
     }));
