@@ -1,0 +1,22 @@
+services:
+  api:
+    environment:
+      ONEC_SERVICE_TOKEN: ${ONEC_SERVICE_TOKEN:?Set a local 1C mock service token}
+    depends_on:
+      mock-1c:
+        condition: service_healthy
+  mock-1c:
+    build: .
+    command: ["python", "-m", "uvicorn", "ekoniva.mock_1c:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      ONEC_SERVICE_TOKEN: ${ONEC_SERVICE_TOKEN:?Set a local 1C mock service token}
+      ONEC_DB_PATH: /demo/1c.sqlite
+    volumes:
+      - onec_data:/demo
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  onec_data:
